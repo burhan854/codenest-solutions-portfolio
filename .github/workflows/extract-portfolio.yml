@@ -1,0 +1,37 @@
+name: Extract portfolio ZIP
+on:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/extract-portfolio.yml"
+permissions:
+  contents: write
+jobs:
+  extract:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Extract project files
+        shell: bash
+        run: |
+          set -euo pipefail
+          archive="codenest-solutions-portfolio-website (1).zip"
+          test -f "$archive"
+          mkdir -p /tmp/codenest-site
+          unzip -q "$archive" -d /tmp/codenest-site
+          project_dir="$(find /tmp/codenest-site -name package.json -print -quit | xargs -r dirname)"
+          if [ -z "$project_dir" ]; then
+            echo "Could not find package.json in the uploaded ZIP"
+            find /tmp/codenest-site -maxdepth 3 -type f | head -100
+            exit 1
+          fi
+          cp -a "$project_dir"/. .
+          rm -f "$archive"
+      - name: Commit extracted website
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -m "Extract CodeNest portfolio website source"
+          git push
