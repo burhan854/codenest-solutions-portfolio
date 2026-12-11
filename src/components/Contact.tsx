@@ -46,6 +46,7 @@ export default function Contact() {
   const [errors, setErrors] = useState<FormErrors>({});
   const [submitting, setSubmitting] = useState(false);
   const [submitted, setSubmitted] = useState(false);
+  const [submitError, setSubmitError] = useState("");
 
   const handleChange = (e: ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) => {
     const { name, value } = e.target;
@@ -55,24 +56,54 @@ export default function Contact() {
     }
   };
 
-  const handleSubmit = (e: FormEvent<HTMLFormElement>) => {
+  const handleSubmit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     const found = validate(values);
     setErrors(found);
+    setSubmitError("");
     if (Object.keys(found).length > 0) return;
 
+    const supabaseUrl = import.meta.env.VITE_SUPABASE_URL;
+    const supabaseAnonKey = import.meta.env.VITE_SUPABASE_ANON_KEY;
+
+    if (!supabaseUrl || !supabaseAnonKey) {
+      setSubmitError("The contact form is not connected yet. Please try again later.");
+      return;
+    }
+
     setSubmitting(true);
-    // Simulated submission; connect to your form backend or email service when deployed.
-    window.setTimeout(() => {
-      setSubmitting(false);
+    try {
+      const response = await fetch(`${supabaseUrl}/rest/v1/contact_messages`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          apikey: supabaseAnonKey,
+          Authorization: `Bearer ${supabaseAnonKey}`,
+          Prefer: "return=minimal",
+        },
+        body: JSON.stringify({
+          name: values.name.trim(),
+          email: values.email.trim(),
+          company: values.company.trim() || null,
+          project_type: values.projectType,
+          message: values.message.trim(),
+        }),
+      });
+
+      if (!response.ok) throw new Error("Unable to save your message.");
       setSubmitted(true);
-    }, 1200);
+    } catch {
+      setSubmitError("Sorry, your message could not be sent. Please try again in a moment.");
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   const resetForm = () => {
     setValues(initialState);
     setErrors({});
     setSubmitted(false);
+    setSubmitError("");
   };
 
   const fieldClass = (name: keyof FormState) => `field ${errors[name] ? "field-invalid" : ""}`;
@@ -163,6 +194,12 @@ export default function Contact() {
                     <h3 className="font-display text-2xl font-semibold">Start your project</h3>
                     <p className="mt-2 text-sm text-white/55">Fields marked with * are required.</p>
                   </div>
+
+                  {submitError && (
+                    <p role="alert" className="rounded-xl border border-red-400/30 bg-red-400/10 px-4 py-3 text-sm text-red-200">
+                      {submitError}
+                    </p>
+                  )}
 
                   <div className="grid gap-6 sm:grid-cols-2">
                     <div className="flex flex-col gap-2">
